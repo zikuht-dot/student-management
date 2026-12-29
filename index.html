@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>সরিষাডুলি সপ্রাবি — ফলাফল ব্যবস্থাপনা</title>
+<meta name="claude:search" content="A Bengali primary school management app: student records, mark entry, continuous and summative assessment register, printable marksheets for classes 1 to 5, rules and settings.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f7f5;--card:#fff;--ink:#14241f;--line:#b9ccc4;--main:#0b6b50;--on:#fff;--red:#b3261e;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1a17;--card:#172621;--ink:#e4efea;--line:#34504a;--main:#5cc7a3;--on:#08211a;--red:#ff8a80;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1a17;--card:#172621;--ink:#e4efea;--line:#34504a;--main:#5cc7a3;--on:#08211a;--red:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hind Siliguri",sans-serif}
+header{background:var(--main);color:var(--on);padding:12px 16px}h1{font-size:1.2rem;margin:0}main,nav,.bar{padding:8px 12px}
+nav,.bar{display:flex;gap:6px;flex-wrap:wrap}
+button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+button{cursor:pointer}button.on,button.go{background:var(--main);color:var(--on)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}label{display:grid;font-size:.85rem}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--card)}th,td{border:1px solid var(--line);padding:4px 8px;text-align:center;white-space:nowrap}
+td input{width:64px}.bad{color:var(--red)}.sheet{background:var(--card);border:3px double var(--main);padding:12px;margin-bottom:16px;text-align:center}
+.sign{display:flex;justify-content:space-between;gap:8px;margin-top:40px;font-size:.85rem}
+@media print{header,nav,.bar,.np{display:none}:root,:root[data-theme]{--bg:#fff;--card:#fff;--ink:#000;--line:#777;--main:#000}.sheet{break-after:page}.scroll{overflow:visible}th,td{font-size:11px;padding:2px 4px}}
+</style>
+<header><h1 id="school"></h1><div id="status">তথ্য আনা হচ্ছে…</div></header>
+<nav id="nav"></nav><div class="bar" id="bar"></div><main id="main"></main>
+<script>
+const $=i=>document.getElementById(i);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const num=v=>{const s=String(v).trim().replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d));return s===''||isNaN(s)?null:+s};
+const CL=['প্রথম','দ্বিতীয়','তৃতীয়','চতুর্থ','পঞ্চম'],TERM=['প্রথম প্রান্তিক','দ্বিতীয় প্রান্তিক','তৃতীয় প্রান্তিক'];
+const TABS=['শিক্ষার্থী','নম্বর এন্ট্রি','রেজিস্টার','মার্কশিট','নিয়মাবলী','সেটিংস'];
+const FIELDS=[['roll','রোল নম্বর'],['name','শিক্ষার্থীর নাম'],['father','পিতার নাম'],['mother','মাতার নাম'],['brn','জন্ম নিবন্ধন নম্বর'],['dob','জন্ম তারিখ','date'],['mobile','মোবাইল নম্বর','tel']];
+let set={school:'৯০ নং সরিষাডুলি সরকারি প্রাথমিক বিদ্যালয়',addr:'দৌলতপুর, কুষ্টিয়া',head:'মোঃ নুরে আলম জিকু',year:'২০২৬',pass:'40',
+low:'বাংলা, ইংরেজি, গণিত, ধর্ম ও নৈতিক শিক্ষা=50, শিল্পকলা=50, শারীরিক ও মানসিক স্বাস্থ্য=50, বিজ্ঞান=50',
+high:'বাংলা, ইংরেজি, গণিত, বাংলাদেশ ও বিশ্বপরিচয়, বিজ্ঞান, ধর্ম ও নৈতিক শিক্ষা, শিল্পকলা=50, শারীরিক ও মানসিক স্বাস্থ্য=50'};
+let studs={},tab=0,cls=0,term=0,edit=null,col=null,ready=false;
+function subs(){return (cls<2?set.low:set.high).split(',').map(x=>{const[n,f]=x.split('=').map(y=>y.trim());const full=num(f||'')||100;const ca=Math.round(full*(cls<2?.5:.3));return{n,full,ca,sa:full-ca}}).filter(s=>s.n)}
+const list=()=>Object.values(studs).filter(s=>s.cls===cls).sort((a,b)=>(num(a.roll)??0)-(num(b.roll)??0));
+function result(s){const m=(s.m||{})[term]||{};let total=0,full=0,done=true,pass=true;const rows=subs().map(x=>{const[c,a]=m[x.n]||[];const ok=c!=null&&a!=null,t=(c||0)+(a||0);total+=t;full+=x.full;if(!ok)done=false;else if(t<x.full*num(set.pass)/100)pass=false;return{...x,c,a,t,ok}});return{rows,total,full,done,pass}}
+function ranks(){const r={};list().map(s=>({s,...result(s)})).filter(x=>x.done&&x.pass).sort((a,b)=>b.total-a.total).forEach((x,i,a)=>r[x.s.id]=i&&a[i-1].total===x.total?r[a[i-1].s.id]:i+1);return r}
+const verdict=r=>!r.done?'অসম্পূর্ণ':r.pass?'উত্তীর্ণ':'<span class="bad">অনুত্তীর্ণ</span>';
+async function save(id,data){try{if(col)await col.doc(id).set(data);else localStorage.setItem('school',JSON.stringify({set,studs}));$('status').textContent='সংরক্ষিত হয়েছে'}catch(e){$('status').textContent='সংরক্ষণ হয়নি! ইন্টারনেট দেখে আবার চেষ্টা করুন।'}}
+const opts=(a,v)=>a.map((t,i)=>`<option value="${i}"${i===v?' selected':''}>${t}</option>`).join('');
+const table=(h,rows)=>`<div class="scroll"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.join('')}</table></div>`;
+function draw(){
+$('school').textContent=set.school;
+$('nav').innerHTML=TABS.map((t,i)=>`<button class="${i===tab?'on':''}" data-tab="${i}">${t}</button>`).join('');
+$('bar').innerHTML=tab<4?`<select id="cls">${opts(CL.map(c=>c+' শ্রেণি'),cls)}</select>${tab?`<select id="term">${opts(TERM,term)}</select>`:''}`:'';
+if(!ready){$('main').textContent='অপেক্ষা করুন…';return}
+const L=list();let h='';
+if(tab===0){const e=studs[edit]||{};h=`<div class="form np">${FIELDS.map(([k,l,t])=>`<label>${l}<input id="f_${k}" type="${t||'text'}" value="${esc(e[k])}"></label>`).join('')}<button class="go" data-act="add">${e.id?'পরিবর্তন সংরক্ষণ':'শিক্ষার্থী যোগ করুন'}</button></div>`+table([...FIELDS.map(f=>f[1]),'<span class="np">কাজ</span>'],L.map(s=>`<tr>${FIELDS.map(([k])=>`<td>${esc(s[k])}</td>`).join('')}<td class="np"><button data-edit="${s.id}">সম্পাদনা</button> <button data-del="${s.id}">মুছুন</button></td></tr>`))+`<p>মোট শিক্ষার্থী: ${L.length}</p>`}
+if(!L.length&&tab>0&&tab<4)h='<p>এই শ্রেণিতে আগে শিক্ষার্থী যোগ করুন।</p>';
+else if(tab===1){h=L.map(s=>`<h3>রোল ${esc(s.roll)}: ${esc(s.name)}</h3>`+table(['বিষয়','ধারাবাহিক','সামষ্টিক','মোট'],result(s).rows.map((x,i)=>`<tr><td>${esc(x.n)} (${x.full})</td>${[x.c,x.a].map((v,k)=>`<td><input inputmode="decimal" data-s="${s.id}" data-i="${i}" data-k="${k}" value="${v??''}" placeholder="/${k?x.sa:x.ca}"></td>`).join('')}<td id="t_${s.id}_${i}">${x.ok?x.t:'–'}</td></tr>`))).join('')}
+else if(tab===2){const R=ranks();h=`<h3>মূল্যায়ন রেজিস্টার: ${CL[cls]} শ্রেণি, ${TERM[term]} ${esc(set.year)}</h3><p>প্রতি ঘরে: ধারাবাহিক + সামষ্টিক = মোট</p>`+table(['রোল','নাম',...subs().map(x=>esc(x.n)),'সর্বমোট','ফল','স্থান'],L.map(s=>{const r=result(s);return`<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td>${r.rows.map(x=>`<td>${x.ok?`${x.c}+${x.a}=<b>${x.t}</b>`:'–'}</td>`).join('')}<td>${r.total}</td><td>${verdict(r)}</td><td>${R[s.id]||'–'}</td></tr>`}))}
+else if(tab===3){const R=ranks();h='<p class="np">ছাপতে বা PDF করতে পেজের Export → PDF ব্যবহার করুন।</p>'+L.map(s=>{const r=result(s);return`<div class="sheet"><h2>${esc(set.school)}</h2><p>${esc(set.addr)}<br><b>নম্বরপত্র: ${TERM[term]} ${esc(set.year)}</b></p><p>নাম: ${esc(s.name)} | রোল: ${esc(s.roll)} | শ্রেণি: ${CL[cls]}<br>পিতা: ${esc(s.father)} | মাতা: ${esc(s.mother)}</p>${table(['বিষয়','পূর্ণমান','ধারাবাহিক','সামষ্টিক','প্রাপ্ত'],r.rows.map(x=>`<tr><td>${esc(x.n)}</td><td>${x.full}</td><td>${x.c??'–'}</td><td>${x.a??'–'}</td><td>${x.ok?x.t:'–'}</td></tr>`))}<p>সর্বমোট ${r.total}/${r.full} | ফল: ${verdict(r)} | মেধাস্থান: ${R[s.id]||'–'}</p><div class="sign"><span>অভিভাবক</span><span>শ্রেণি শিক্ষক</span><span>প্রধান শিক্ষক<br>${esc(set.head)}</span></div></div>`}).join('')}
+if(tab===4)h=`<h3>মূল্যায়নের নিয়ম (এই সফটওয়্যারে ব্যবহৃত)</h3><ul><li>১ম ও ২য় শ্রেণি: ধারাবাহিক ৫০%, সামষ্টিক ৫০%।</li><li>৩য় থেকে ৫ম শ্রেণি: ধারাবাহিক ৩০%, সামষ্টিক ৭০%।</li><li>প্রতি বিষয়ে পাস নম্বর ${esc(set.pass)}%। বিশেষ চাহিদাসম্পন্ন শিক্ষার্থীর জন্য ৩৩% (আলাদাভাবে বিবেচনা করুন)।</li><li>মেধাস্থান: সব বিষয়ে উত্তীর্ণদের মোট নম্বর অনুযায়ী।</li></ul><p>চূড়ান্ত ব্যবহারের আগে অফিসিয়াল মূল্যায়ন নির্দেশিকার সাথে মিলিয়ে নিন।</p>`;
+if(tab===5)h=`<p>বিষয় কমা দিয়ে লিখুন। পূর্ণমান ১০০ না হলে "=50" যোগ করুন।</p><div class="form">${[['school','বিদ্যালয়ের নাম'],['addr','ঠিকানা'],['head','প্রধান শিক্ষক'],['year','শিক্ষাবর্ষ'],['pass','পাস নম্বর (%)']].map(([k,l])=>`<label>${l}<input id="c_${k}" value="${esc(set[k])}"></label>`).join('')}</div>${[['low','১ম–২য় শ্রেণির বিষয়'],['high','৩য়–৫ম শ্রেণির বিষয়']].map(([k,l])=>`<label>${l}<textarea id="c_${k}" rows="4">${esc(set[k])}</textarea></label>`).join('')}<p><button class="go" data-act="set">সেটিংস সংরক্ষণ</button></p>`;
+$('main').innerHTML=h}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+if(d.tab){tab=+d.tab;edit=null;draw()}
+if(d.edit){edit=d.edit;draw();scrollTo(0,0)}
+if(d.del){if(!d.sure){d.sure=1;b.textContent='নিশ্চিত? আবার চাপুন';return}delete studs[d.del];if(edit===d.del)edit=null;if(col)col.doc(d.del).delete().catch(()=>$('status').textContent='মোছা হয়নি, আবার চেষ্টা করুন।');else save();draw()}
+if(d.act==='add'){const old=studs[edit],s={...(old||{id:'s'+Date.now(),m:{}}),cls};FIELDS.forEach(([k])=>s[k]=$('f_'+k).value.trim());
+if(!s.roll||!s.name){$('status').textContent='রোল ও নাম দিন।';return}
+if(list().some(x=>x.id!==s.id&&num(x.roll)===num(s.roll)&&x.roll===s.roll)){$('status').textContent='এই রোল আগে থেকেই আছে।';return}
+studs[s.id]=s;edit=null;save(s.id,s);draw()}
+if(d.act==='set'){Object.keys(set).forEach(k=>set[k]=$('c_'+k).value.trim());save('settings',set);draw()}});
+document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
+if(t.id==='cls'){cls=+t.value;edit=null;draw()}else if(t.id==='term'){term=+t.value;draw()}
+else if(d.s){const s=studs[d.s],x=subs()[+d.i],k=+d.k,v=num(t.value),max=k?x.sa:x.ca;
+if((t.value.trim()&&v==null)||v<0||v>max){t.value='';$('status').textContent=`${x.n}: ০ থেকে ${max} এর মধ্যে নম্বর দিন।`}
+const m=((s.m||={})[term]||={}),p=m[x.n]||=[null,null];p[k]=t.value.trim()?v:null;
+$(`t_${s.id}_${d.i}`).textContent=p[0]!=null&&p[1]!=null?p[0]+p[1]:'–';save(s.id,s)}});
+draw();
+(async()=>{try{const db=window.claude&&await claude.use('db'),user=db&&await claude.use('user'),uid=user&&await user.id();
+if(uid){col=db.collection('data/users/'+uid);col.onSnapshot(q=>{const n={};q.docs.forEach(d=>{const v=structuredClone(d.data());if(d.id==='settings')Object.assign(set,v);else n[d.id]=v});studs=n;const first=!ready;ready=true;if(first){$('status').textContent='তথ্য আপনার অ্যাকাউন্টে সংরক্ষিত হয়';draw()}},()=>$('status').textContent='তথ্য আনা যায়নি। পেজটি আবার খুলুন।');return}}catch(e){$('status').textContent='তথ্য আনা যায়নি। পেজটি আবার খুলুন।';return}
+try{const v=JSON.parse(localStorage.getItem('school'));if(v){Object.assign(set,v.set);studs=v.studs}}catch(e){}
+ready=true;$('status').textContent='তথ্য শুধু এই ডিভাইসে সংরক্ষিত হচ্ছে';draw()})();
+</script>
